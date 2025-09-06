@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pal - AI Vision Suite</title>
+    <link rel="stylesheet" href="css/style.css">
+    
+    <!-- TensorFlow.js -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.2"></script>
+    
+    <!-- Transformers.js for Florence-2 -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0/dist/transformers.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Pal - AI Vision Suite</h1>
+            <div class="status" id="status">Initializing...</div>
+        </header>
+
+        <!-- Tab Navigation -->
+        <nav class="tab-nav">
+            <button class="tab-button active" data-tab="object-detection">
+                <span class="tab-icon">🎯</span>
+                Object Detection
+            </button>
+            <button class="tab-button" data-tab="image-captioning">
+                <span class="tab-icon">💬</span>
+                Image Captioning
+            </button>
+        </nav>
+        
+        <main>
+            <!-- Shared Video Container -->
+            <div class="video-container">
+                <video id="video" autoplay muted playsinline></video>
+                <canvas id="canvas"></canvas>
+            </div>
+            
+            <!-- Loading Indicator -->
+            <div class="loading-overlay" id="loadingOverlay" style="display: none;"></div>
+            <div class="loading" id="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p id="loadingText">Loading AI model...</p>
+            </div>
+            
+            <!-- Object Detection Tab -->
+            <div class="tab-content active" id="object-detection-tab">
+                <div class="controls">
+                    <button id="startBtn" class="btn primary" disabled>Start Camera</button>
+                    <button id="stopBtn" class="btn secondary" disabled>Stop Camera</button>
+                    <div class="settings">
+                        <label>
+                            Confidence: <span id="confidenceValue">0.5</span>
+                            <input type="range" id="confidenceSlider" min="0.1" max="0.9" step="0.1" value="0.5">
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="stats">
+                    <div class="stat">
+                        <span class="label">FPS:</span>
+                        <span id="fps">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Objects:</span>
+                        <span id="objectCount">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Processing:</span>
+                        <span id="processingTime">0ms</span>
+                    </div>
+                </div>
+                
+                <div class="detections">
+                    <h3>Detected Objects</h3>
+                    <ul id="objectList"></ul>
+                </div>
+            </div>
+
+            <!-- Image Captioning Tab -->
+            <div class="tab-content" id="image-captioning-tab">
+                <div class="captions">
+                    <h3>Generated Captions</h3>
+                    
+                    <!-- Single Caption Display -->
+                    <div class="caption-display single-mode" id="singleCaptionDisplay">
+                        <div class="current-caption" id="currentCaption">
+                            Start camera to begin generating captions...
+                        </div>
+                        <div class="caption-history" id="captionHistory"></div>
+                    </div>
+                    
+                    <!-- Multiple Caption Comparison Display -->
+                    <div class="caption-comparison" id="captionComparison" style="display: none;">
+                        <div class="comparison-grid" id="comparisonGrid">
+                            <!-- Comparison cards will be dynamically generated -->
+                        </div>
+                        <div class="comparison-summary" id="comparisonSummary">
+                            <p>Select caption tasks above and click "Compare Multiple" to generate comparison</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button id="startCaptioningBtn" class="btn primary" disabled>Start Camera</button>
+                    <button id="stopCaptioningBtn" class="btn secondary" disabled>Stop Camera</button>
+                    <button id="captureBtn" class="btn accent" disabled>Capture & Caption</button>
+                    <button id="compareBtn" class="btn special" disabled>Compare Multiple</button>
+                    <div class="settings">
+                        <label>
+                            Model: 
+                            <select id="captioningModel">
+                                <option value="florence-2">Florence-2 (Detailed)</option>
+                                <option value="vit-gpt2">ViT-GPT2 (Basic)</option>
+                            </select>
+                        </label>
+                        <label>
+                            Caption Mode:
+                            <select id="captionMode">
+                                <option value="single">Single Caption</option>
+                                <option value="compare">Compare Multiple</option>
+                            </select>
+                        </label>
+                        <label>
+                            Auto-caption: 
+                            <input type="checkbox" id="autoCaptioning" checked>
+                            <span>Every <span id="intervalValue">3</span>s</span>
+                            <input type="range" id="intervalSlider" min="1" max="10" step="1" value="3">
+                        </label>
+                    </div>
+                    
+                    <!-- Multiple Caption Configuration Panel -->
+                    <div class="multi-caption-config" id="multiCaptionConfig" style="display: none;">
+                        <h4>Caption Comparison Settings</h4>
+                        <div class="task-selection">
+                            <label>
+                                <input type="checkbox" class="task-checkbox" value="detailed" checked>
+                                Detailed Description
+                            </label>
+                            <label>
+                                <input type="checkbox" class="task-checkbox" value="brief" checked>
+                                Brief Caption
+                            </label>
+                            <label>
+                                <input type="checkbox" class="task-checkbox" value="dense">
+                                Dense Captioning
+                            </label>
+                            <label>
+                                <input type="checkbox" class="task-checkbox" value="ocr">
+                                OCR Text Extraction
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="stats">
+                    <div class="stat">
+                        <span class="label">Model:</span>
+                        <span id="activeModel">Florence-2</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Captions:</span>
+                        <span id="captionCount">0</span>
+                    </div>
+                    <div class="stat">
+                        <span class="label">Processing:</span>
+                        <span id="captionProcessingTime">0ms</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- JavaScript Modules -->
+    <!-- Shared Components -->
+    <script src="modules/shared/utils.js"></script>
+    <script src="modules/shared/camera.js"></script>
+    <script src="modules/shared/display.js"></script>
+    <script src="modules/shared/tabs.js"></script>
+    
+    <!-- Object Detection Module -->
+    <script src="modules/object-detection/detector.js"></script>
+    
+    <!-- Image Captioning Module -->
+    <script src="modules/image-captioning/models/florence2.js"></script>
+    <script src="modules/image-captioning/models/vitgpt2.js"></script>
+    <script src="modules/image-captioning/captioner.js"></script>
+    
+    <!-- Main Application -->
+    <script src="js/app.js"></script>
+</body>
+</html>
